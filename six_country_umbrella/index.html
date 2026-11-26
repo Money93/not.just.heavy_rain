@@ -521,6 +521,8 @@
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="collision_data.js"></script>
+    <link rel="stylesheet" href="../standby/standby.css">
+    <script src="../standby/standby.js" defer></script>
 </head>
 
 
@@ -654,17 +656,8 @@
         const createdCounts = Object.fromEntries(Object.keys(DROP_INFO).map(k=>[k,0]));
         const deflectedCounts = Object.fromEntries(Object.keys(DROP_INFO).map(k=>[k,0]));
 
-        for (let i=0;i<220;i++) {
-            const drop = document.createElement('span'); drop.className = 'background-raindrop';
-            const depth = Math.random();
-            const length = depth<.4 ? 10+Math.random()*15 : depth<.85 ? 25+Math.random()*20 : 45+Math.random()*25;
-            drop.style.left = Math.random()*100+'%'; drop.style.height=length+'px';
-            drop.style.width=(depth<.4?.3:depth<.85?.5:.8)+'px';
-            drop.style.animationDuration=(depth<.4?1.4+Math.random()*.6:depth<.85?.9+Math.random()*.4:.55+Math.random()*.3)+'s';
-            drop.style.animationDelay=(-Math.random()*3)+'s';
-            drop.style.opacity=(depth<.4?.2+Math.random()*.2:depth<.85?.4+Math.random()*.3:.65+Math.random()*.3);
-            backgroundRain.appendChild(drop);
-        }
+        // Idle rain is rendered by the shared standby Canvas component.
+
         const UMBRELLA_COLLISION_CATEGORY = 0x0002; // 雨傘專屬碰撞類別
         const NORMAL_COLLISION_MASK = 0xFFFF;
         const PILE_COLLISION_MASK = NORMAL_COLLISION_MASK & ~UMBRELLA_COLLISION_CATEGORY;

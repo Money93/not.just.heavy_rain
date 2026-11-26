@@ -520,6 +520,8 @@
         }
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <link rel="stylesheet" href="../standby/standby.css">
+    <script src="../standby/standby.js" defer></script>
 </head>
 
 
@@ -704,64 +706,8 @@
         // 建立自然背景雨滴
         // ==========================
 
-        for (let i = 0; i < 220; i++) {
+        // Idle rain is rendered by the shared standby Canvas component.
 
-            const drop = document.createElement("span");
-
-            drop.className = "background-raindrop";
-
-            // 隨機水平位置
-            drop.style.left = Math.random() * 100 + "%";
-
-            // 隨機決定雨滴的遠近
-            const depth = Math.random();
-
-            let length;
-            let width;
-            let duration;
-            let opacity;
-
-            if (depth < 0.4) {
-
-                // 遠景雨：細、短、慢
-                length = 10 + Math.random() * 15;
-                width = 0.3;
-                duration = 1.4 + Math.random() * 0.6;
-                opacity = 0.2 + Math.random() * 0.2;
-
-            } else if (depth < 0.85) {
-
-                // 中景雨：中等大小
-                length = 25 + Math.random() * 20;
-                width = 0.5;
-                duration = 0.9 + Math.random() * 0.4;
-                opacity = 0.4 + Math.random() * 0.3;
-
-            } else {
-
-                // 近景雨：粗、長、快
-                length = 45 + Math.random() * 25;
-                width = 0.8;
-                duration = 0.55 + Math.random() * 0.3;
-                opacity = 0.65 + Math.random() * 0.3;
-
-            }
-
-            drop.style.height = length + "px";
-            drop.style.width = width + "px";
-
-            // 下落速度
-            drop.style.animationDuration = duration + "s";
-
-            // 隨機開始時間
-            drop.style.animationDelay =
-                (-Math.random() * 3) + "s";
-
-            // 雨滴透明度
-            drop.style.opacity = opacity;
-
-            backgroundRain.appendChild(drop);
-        }
 
         const notice =
             document.getElementById(

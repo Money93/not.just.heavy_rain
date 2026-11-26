@@ -1,0 +1,23 @@
+#background-rain.liyu-standby {
+  position: fixed; inset: 0; z-index: 40; background: #fff;
+  overflow: hidden; pointer-events: none; opacity: 1; transition: none;
+}
+#background-rain.liyu-standby.hide { visibility: hidden; opacity: 0; }
+.liyu-standby .standby-stage { position: fixed; }
+.liyu-standby canvas.standby-rain,
+.liyu-standby img.standby-logo {
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%;
+  pointer-events: none; animation: none; transition: none; transform: none;
+}
+.liyu-standby canvas.standby-rain { z-index: 2; }
+.liyu-standby img.standby-logo { z-index: 3; object-fit: contain; }
+body:has(.liyu-standby) #intro-text { display: none; }
+.standby-controls {
+  position: fixed; bottom: 16px; left: 16px; z-index: 1000;
+  padding: 16px; background: #fffffff0; color: #183449; border: 1px solid #adc1ce;
+  font: 14px/1.5 system-ui; cursor: auto; pointer-events: auto;
+}
+.standby-controls[hidden] { display: none; }
+.standby-controls label { display: block; }
+.standby-controls input { vertical-align: middle; }
+.standby-controls button { margin: 10px 8px 0 0; cursor: pointer; }

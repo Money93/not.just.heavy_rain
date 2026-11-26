@@ -1,0 +1,33 @@
+{
+  "source": {
+    "size": [
+      1254,
+      1254
+    ],
+    "original_mode": "RGBA",
+    "alpha_range": [
+      0,
+      255
+    ],
+    "alpha_bbox": [
+      0,
+      65,
+      1224,
+      1217
+    ],
+    "components": 1,
+    "partial_alpha_pixels": 493203,
+    "warnings": []
+  },
+  "sha256": "c92b4d675e8bfb3cf48613cd0ef635bb8f4559794c9a29eb719faa12b04de7d3",
+  "method": "Zhang-Suen thinning + distance transform + pruned graph paths",
+  "branch_count": 5,
+  "endpoint_count": 19,
+  "node_count": 32,
+  "confirmed_nodes": 0,
+  "requires_manual_confirmation": true,
+  "warnings": [
+    "中心線僅為幾何候選；頭部、關節及前後肢未經語意辨識，所有自動節點需人工確認。",
+    "保留 5 個主要分支候選，未強制套用四肢。"
+  ]
+}
