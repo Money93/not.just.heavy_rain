@@ -1044,31 +1044,38 @@
         // 如果想永久修改預設值，直接修改下表即可。
         const SOUND_DEFAULT_MASTER_VOLUME = 1.00;
         const SOUND_DEFAULT_FILE_VOLUMES = {
-            'cat_dog_ground.mp3': 0.20,
-            'cat_dog_umbrella.mp3': 0.24,
-            'chair_ground.mp3': 0.15,
-            'chair_umbrella.mp3': 0.65,
+            'cat_dog_ground.mp3': 0.15,
+            'cat_dog_umbrella.mp3': 0.50,
+            'chair_ground.mp3': 0.10,
+            'chair_umbrella.mp3': 1.00,
             'frog_umbrella.mp3': 1.00,
-            'knife_ground.mp3': 0.70,
-            'knife_umbrella.mp3': 0.50,
-            'reptile_ground.mp3': 1.00,
+            'knife_ground.mp3': 0.30,
+            'knife_umbrella.mp3': 0.80,
+            'reptile_ground.mp3': 0.30,
             'reptile_umbrella.mp3': 1.00,
-            'rope_ground.mp3': 1.00,
-            'rope_snake_umbrella.mp3': 0.60,
-            'dog_bark_deep.mp3': 0.35,
-            'dog_whimper_puppy.mp3': 0.35,
+            'rope_ground.mp3': 0.50,
+            'rope_snake_umbrella.mp3': 0.75,
+            'dog_bark_deep.mp3': 0.20,
+            'dog_whimper_puppy.mp3': 0.20,
             'knife_air_clink.mp3': 0.45,
-            'dog_bark.mp3': 0.35,
-            'dog_startled.mp3': 0.35,
-            'frog_croak_quick.mp3': 0.45,
-            'frog_croak_slow.mp3': 0.45,
+            'dog_bark.mp3': 0.20,
+            'dog_startled.mp3': 0.20,
+            'frog_croak_quick.mp3': 0.40,
+            'frog_croak_slow.mp3': 0.40,
             'snake_hiss.mp3': 0.45,
-            'cat_meow_loud.mp3': 0.35,
-            'cat_meow_soft.mp3': 0.35,
-            'cat_meow_long.mp3': 0.35,
-            'cat_meow_quick.mp3': 0.35,
-            'cat_cry.mp3': 0.35,
-            'rope_swoosh.mp3': 0.45
+            'cat_meow_loud.mp3': 0.20,
+            'cat_meow_soft.mp3': 0.20,
+            'cat_meow_long.mp3': 0.20,
+            'cat_meow_quick.mp3': 0.20,
+            'cat_cry.mp3': 0.20,
+            'rope_swoosh.mp3': 0.30,
+            // 六國俚語朗讀音量，0～1，可在面板另行調整
+            'idiom_uk.mp3': 0.75,
+            'idiom_greece.mp3': 0.75,
+            'idiom_portugal.mp3': 0.75,
+            'idiom_poland.mp3': 0.75,
+            'idiom_france.mp3': 0.75,
+            'idiom_brazil.mp3': 0.75
         };
         const SOUND_SETTINGS_KEY = 'slang-rain-sound-volumes-v1';
         const soundSettings = { master: SOUND_DEFAULT_MASTER_VOLUME, files: { ...SOUND_DEFAULT_FILE_VOLUMES } };
@@ -1091,6 +1098,7 @@
                 for (const audio of pool) audio.volume = effectiveSoundVolume(file);
             }
             if (ambientAudio) ambientAudio.volume = effectiveSoundVolume(ambientAudio.dataset.file);
+            if (idiomVoiceAudio) idiomVoiceAudio.volume = effectiveSoundVolume(idiomVoiceAudio.dataset.file);
             try { localStorage.setItem(SOUND_SETTINGS_KEY, JSON.stringify(soundSettings)); } catch (_) { }
         }
         const SOUND_MAX_ACTIVE = 8;            // 避免大量掉落物同時播放造成刺耳疊音
@@ -1148,6 +1156,42 @@
             }
         }
 
+        // ===== 國家俚語朗讀：國家字卡出現時播放，六國各一段 =====
+        const COUNTRY_IDIOM_VOICES = {
+            red: 'idiom_uk.mp3',
+            blue: 'idiom_greece.mp3',
+            yellow: 'idiom_portugal.mp3',
+            green: 'idiom_poland.mp3',
+            purple: 'idiom_france.mp3',
+            orange: 'idiom_brazil.mp3'
+        };
+        let idiomVoiceAudio = null;
+        function stopIdiomVoice() {
+            if (!idiomVoiceAudio) return;
+            idiomVoiceAudio.pause();
+            idiomVoiceAudio.currentTime = 0;
+            idiomVoiceAudio = null;
+        }
+        function playIdiomVoice(countryId) {
+            const filename = COUNTRY_IDIOM_VOICES[countryId];
+            if (!filename || gameEnded) return;
+            stopIdiomVoice();
+            // 朗讀是主要聲音，先停止正在播的隨機情境聲，避免搶聲。
+            stopAmbientSound();
+            const audio = new Audio('sound/' + filename);
+            audio.preload = 'auto';
+            audio.dataset.file = filename;
+            audio.volume = effectiveSoundVolume(filename);
+            idiomVoiceAudio = audio;
+            audio.addEventListener('ended', () => {
+                if (idiomVoiceAudio === audio) idiomVoiceAudio = null;
+            }, { once: true });
+            audio.play().catch(err => {
+                if (idiomVoiceAudio === audio) idiomVoiceAudio = null;
+                console.warn('俚語朗讀播放失敗（可能是瀏覽器自動播放限制）：', filename, err);
+            });
+        }
+
         // ===== 隨機情境音效：僅播放目前雨傘所屬國家的聲音 =====
         // 由遊戲狀態驅動，不綁定物件產生數量或物理碰撞。
         const COUNTRY_AMBIENT_SOUNDS = {
@@ -1190,6 +1234,7 @@
                 ambientNextAt = currentCountry ? performance.now() + 1000 + Math.random() * 1500 : Infinity;
             }
             if (!currentCountry || !soundUnlocked || performance.now() < ambientNextAt) return;
+            if (idiomVoiceAudio && !idiomVoiceAudio.paused && !idiomVoiceAudio.ended) return;
             if (ambientAudio && !ambientAudio.ended && !ambientAudio.paused) return;
             const options = COUNTRY_AMBIENT_SOUNDS[currentCountry] || [];
             if (!options.length) { ambientNextAt = performance.now() + nextAmbientDelay(); return; }
@@ -1577,6 +1622,8 @@
             document.getElementById('notice-idiom').textContent = c.idiom;
             document.getElementById('notice-type').textContent = c.type;
             notice.classList.add('show'); clearTimeout(noticeTimer);
+            // 每次國家俚語字卡出現，朗讀對應國家的語音。
+            playIdiomVoice(id);
             noticeTimer = setTimeout(() => {
                 // 中央字卡開始淡出
                 notice.classList.remove('show');
@@ -1859,7 +1906,10 @@
                 'cat_meow_long.mp3': '貓叫聲（拉長）', 'cat_meow_quick.mp3': '貓叫聲（輕快）',
                 'cat_cry.mp3': '貓哭聲', 'knife_air_clink.mp3': '刀子空中碰撞',
                 'frog_croak_quick.mp3': '青蛙聲（輕快）', 'frog_croak_slow.mp3': '青蛙聲（緩慢）',
-                'snake_hiss.mp3': '蛇聲', 'rope_swoosh.mp3': '繩子空中聲'
+                'snake_hiss.mp3': '蛇聲', 'rope_swoosh.mp3': '繩子空中聲',
+                'idiom_uk.mp3': '英國俚語朗讀', 'idiom_greece.mp3': '希臘俚語朗讀',
+                'idiom_portugal.mp3': '葡萄牙俚語朗讀', 'idiom_poland.mp3': '波蘭俚語朗讀',
+                'idiom_france.mp3': '法國俚語朗讀', 'idiom_brazil.mp3': '巴西俚語朗讀'
             };
             const tunerSliders = new Map();
             function addSoundSlider(container, label, file = null) {
@@ -1907,12 +1957,12 @@
             }
             const masterSlider = addSoundSlider(tunerContent, '全部音效・總音量');
             const SOUND_GROUPS = [
-                { title: '英國｜貓狗雨', collisions: ['cat_dog_umbrella.mp3', 'cat_dog_ground.mp3'], ambient: COUNTRY_AMBIENT_SOUNDS.red },
-                { title: '希臘｜椅子雨', collisions: ['chair_umbrella.mp3', 'chair_ground.mp3'], ambient: [] },
-                { title: '葡萄牙｜刀子雨', collisions: ['knife_umbrella.mp3', 'knife_ground.mp3'], ambient: COUNTRY_AMBIENT_SOUNDS.yellow },
-                { title: '波蘭｜青蛙雨', collisions: ['frog_umbrella.mp3', 'reptile_ground.mp3'], ambient: COUNTRY_AMBIENT_SOUNDS.green },
-                { title: '法國｜繩子雨', collisions: ['rope_snake_umbrella.mp3', 'rope_ground.mp3'], ambient: COUNTRY_AMBIENT_SOUNDS.purple },
-                { title: '巴西｜蛇與蜥蜴雨', collisions: ['rope_snake_umbrella.mp3', 'reptile_umbrella.mp3', 'reptile_ground.mp3'], ambient: COUNTRY_AMBIENT_SOUNDS.orange }
+                { title: '英國｜貓狗雨', voice: COUNTRY_IDIOM_VOICES.red, collisions: ['cat_dog_umbrella.mp3', 'cat_dog_ground.mp3'], ambient: COUNTRY_AMBIENT_SOUNDS.red },
+                { title: '希臘｜椅子雨', voice: COUNTRY_IDIOM_VOICES.blue, collisions: ['chair_umbrella.mp3', 'chair_ground.mp3'], ambient: [] },
+                { title: '葡萄牙｜刀子雨', voice: COUNTRY_IDIOM_VOICES.yellow, collisions: ['knife_umbrella.mp3', 'knife_ground.mp3'], ambient: COUNTRY_AMBIENT_SOUNDS.yellow },
+                { title: '波蘭｜青蛙雨', voice: COUNTRY_IDIOM_VOICES.green, collisions: ['frog_umbrella.mp3', 'reptile_ground.mp3'], ambient: COUNTRY_AMBIENT_SOUNDS.green },
+                { title: '法國｜繩子雨', voice: COUNTRY_IDIOM_VOICES.purple, collisions: ['rope_snake_umbrella.mp3', 'rope_ground.mp3'], ambient: COUNTRY_AMBIENT_SOUNDS.purple },
+                { title: '巴西｜蛇與蜥蜴雨', voice: COUNTRY_IDIOM_VOICES.orange, collisions: ['rope_snake_umbrella.mp3', 'reptile_umbrella.mp3', 'reptile_ground.mp3'], ambient: COUNTRY_AMBIENT_SOUNDS.orange }
             ];
             for (const group of SOUND_GROUPS) {
                 const section = document.createElement('details');
@@ -1921,6 +1971,11 @@
                 heading.textContent = group.title;
                 heading.style.cssText = 'font-weight:bold;cursor:pointer;padding:2px;';
                 section.appendChild(heading);
+                const voiceHeading = document.createElement('div');
+                voiceHeading.textContent = '國家俚語朗讀';
+                voiceHeading.style.cssText = 'font-size:12px;color:#666;margin:8px 0 3px;';
+                section.appendChild(voiceHeading);
+                addSoundSlider(section, soundNames[group.voice] || '俚語朗讀', group.voice);
                 const collisionsHeading = document.createElement('div');
                 collisionsHeading.textContent = '碰撞音效';
                 collisionsHeading.style.cssText = 'font-size:12px;color:#666;margin:8px 0 3px;';
@@ -2619,6 +2674,7 @@
         function endGame() {
             if (gameEnded) return; gameEnded = true;
             stopAmbientSound();
+            stopIdiomVoice();
             game.classList.remove('rain-fast');
             // 遊戲結束，隱藏俚語動畫
             idiomProgress.classList.remove('show');
