@@ -7,7 +7,7 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>俚語傘</title>
+    <title>俚雨</title>
 
 
     <!-- Font Awesome -->
@@ -138,17 +138,8 @@
 
             z-index: 50;
 
-            width: 150px;
-            height: 150px;
-
-            display: flex;
-
-            align-items: center;
-            justify-content: center;
-
-            font-size: 220px;
-
-            line-height: 1;
+            width: 280px;
+            height: 280px;
 
             pointer-events: none;
 
@@ -156,11 +147,42 @@
 
             opacity: 0;
 
-            transition: opacity .15s;
+            transition: opacity .18s ease;
+
+            will-change: transform, opacity;
         }
 
         .umbrella.show {
             opacity: 1;
+        }
+
+        .umbrella-visual {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .umbrella-state-img {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            transform: translate(-50%, -50%);
+            transform-origin: 50% 50%;
+            opacity: 0;
+            transition: opacity .16s linear, transform .24s cubic-bezier(.2, .8, .2, 1);
+            will-change: opacity, transform;
+        }
+
+        .umbrella-neutral {
+            opacity: 1;
+        }
+
+        .umbrella-right {
+            transform: translate(-50%, -50%) scaleX(-1);
         }
 
         /* 雨 */
@@ -1285,17 +1307,46 @@
             if (body.parts) for (const part of body.parts) part.collisionFilter.mask = mask;
         }
         function createUmbrellaBody(label) {
+            const UMBRELLA_SCALE = 280 / 220;
             const x = -9999, y = -9999;
             const config = (restitution) => ({ label, restitution, friction: .05, collisionFilter: { category: UMBRELLA_COLLISION_CATEGORY, mask: NORMAL_COLLISION_MASK }, render: { visible: false } });
-            const parts = [Bodies.rectangle(x - 40, y - 12, 80, 18, config(1)), Bodies.rectangle(x, y - 25, 90, 18, config(1)), Bodies.rectangle(x + 40, y - 12, 80, 18, config(1)), Bodies.rectangle(x, y + 30, 10, 70, config(.8))];
+            // 依照新版雨傘圖示重新配置碰撞：上方傘面較寬、下方握把較細，讓落下物主要落在傘面上。
+            const parts = [
+                Bodies.rectangle(x, y - 42, 72, 18, config(1)),
+                Bodies.rectangle(x - 56, y - 20, 86, 28, config(1)),
+                Bodies.rectangle(x, y - 16, 112, 34, config(1)),
+                Bodies.rectangle(x + 56, y - 20, 86, 28, config(1)),
+                Bodies.rectangle(x - 84, y + 2, 58, 18, config(1)),
+                Bodies.rectangle(x - 30, y + 8, 48, 18, config(1)),
+                Bodies.rectangle(x + 30, y + 8, 48, 18, config(1)),
+                Bodies.rectangle(x + 84, y + 2, 58, 18, config(1)),
+                Bodies.rectangle(x, y + 55, 14, 92, config(.8)),
+                Bodies.rectangle(x - 12, y + 108, 34, 14, config(.8)),
+                Bodies.rectangle(x - 22, y + 95, 14, 32, config(.8)),
+            ];
             const body = Body.create({ parts, isStatic: true, label, collisionFilter: { category: UMBRELLA_COLLISION_CATEGORY, mask: NORMAL_COLLISION_MASK }, render: { visible: false } });
-            Composite.add(world, body); return body;
+            Composite.add(world, body);
+            return body;
         }
         ids.forEach(id => {
             const el = document.createElement('div');
-            el.className = 'umbrella'; el.textContent = '☂'; el.style.color = COUNTRIES[id].color;
+            el.className = 'umbrella';
+            el.innerHTML = `
+                <div class="umbrella-visual">
+                    <img class="umbrella-state-img umbrella-neutral" src="umbrella_straight.png" alt="雨傘正面">
+                    <img class="umbrella-state-img umbrella-left" src="umbrella_tilt_left.png" alt="雨傘左傾">
+                    <img class="umbrella-state-img umbrella-right" src="umbrella_tilt_left.png" alt="雨傘右傾">
+                </div>`;
             document.getElementById('umbrellas').appendChild(el);
-            states[id] = { el, body: createUmbrellaBody(id + 'Umbrella'), visible: false, previous: false, x: -9999, y: -9999, lastNotice: 0, tilt: 0, displayAngle: -30, targetAngle: -30, hasTilt: false };
+            states[id] = {
+                el,
+                neutralImg: el.querySelector('.umbrella-neutral'),
+                leftImg: el.querySelector('.umbrella-left'),
+                rightImg: el.querySelector('.umbrella-right'),
+                body: createUmbrellaBody(id + 'Umbrella'),
+                visible: false, previous: false, x: -9999, y: -9999, lastNotice: 0, tilt: 0,
+                displayAngle: -30, targetAngle: -30, hasTilt: false
+            };
         });
         let ground, leftWall, rightWall;
         function setWalls() {
@@ -2636,7 +2687,29 @@
         Events.on(engine, 'collisionStart', onUmbrellaCollision);
         Events.on(engine, 'collisionActive', onUmbrellaCollision);
         Events.on(render, 'afterRender', () => {
-            for (const id of ids) { const s = states[id]; if (s.visible) { s.el.style.left = s.x + 'px'; s.el.style.top = s.y + 'px'; s.el.style.transform = `translate(-50%,-50%) rotate(${s.displayAngle}deg)`; } }
+            for (const id of ids) {
+                const s = states[id];
+                if (!s.visible) continue;
+                s.el.style.left = s.x + 'px';
+                s.el.style.top = s.y + 'px';
+                s.el.style.transform = 'translate(-50%,-50%)';
+                const blend = clamp((s.displayAngle + 30) / 45, -1, 1);
+                const neutralOpacity = 1 - Math.min(1, Math.abs(blend));
+                const leftOpacity = Math.max(0, -blend);
+                const rightOpacity = Math.max(0, blend);
+                if (s.neutralImg) {
+                    s.neutralImg.style.opacity = neutralOpacity.toFixed(3);
+                    s.neutralImg.style.transform = `translate(-50%, -50%) scale(${(1 - Math.abs(blend) * 0.035).toFixed(3)})`;
+                }
+                if (s.leftImg) {
+                    s.leftImg.style.opacity = leftOpacity.toFixed(3);
+                    s.leftImg.style.transform = `translate(-50%, -50%) scale(${(0.965 + leftOpacity * 0.035).toFixed(3)})`;
+                }
+                if (s.rightImg) {
+                    s.rightImg.style.opacity = rightOpacity.toFixed(3);
+                    s.rightImg.style.transform = `translate(-50%, -50%) scaleX(-1) scale(${(0.965 + rightOpacity * 0.035).toFixed(3)})`;
+                }
+            }
             rainObjects.forEach(body => { const n = body.iconSize, o = body.elementOffset || { x: 0, y: 0 }; const cs = Math.cos(body.angle), sn = Math.sin(body.angle); const ox = o.x * cs - o.y * sn, oy = o.x * sn + o.y * cs; body.element.style.transform = `translate(${body.position.x + ox - n / 2}px,${body.position.y + oy - n / 2}px) rotate(${body.angle}rad)`; });
             if (performance.now() - lastVideoDraw > 55) { rainObjects.forEach(renderVideoFrame); lastVideoDraw = performance.now(); }
         });
