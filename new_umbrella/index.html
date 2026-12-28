@@ -49,6 +49,38 @@
             overflow: hidden;
         }
 
+
+        /* 新版獨立待機畫面 */
+
+        #standby-screen {
+            position: absolute;
+            inset: 0;
+
+            width: 100%;
+            height: 100%;
+
+            border: none;
+            background: #ffffff;
+
+            z-index: 250;
+
+            opacity: 1;
+            visibility: visible;
+
+            pointer-events: none;
+
+            transition:
+                opacity 1.5s ease,
+                visibility 0s linear 1.5s;
+        }
+
+        /* 偵測到雨傘後，待機畫面淡出 */
+        #standby-screen.hide {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+
         /* 背景普通雨滴 */
 
         #background-rain {
@@ -900,13 +932,9 @@
 
     <div id="game">
 
-        <!-- 背景普通雨滴 -->
-        <div id="background-rain"></div>
-
-        <!-- 開場主題文字 -->
-        <div id="intro-text">
-            同一場雨，世界會怎麼說？
-        </div>
+        <!-- 新版獨立待機畫面 -->
+        <iframe id="standby-screen" src="./standby/index.html" title="俚雨待機畫面" tabindex="-1">
+        </iframe>
 
         <!-- 六國實體傘的畫面位置由 JavaScript 自動建立 -->
         <div id="umbrellas"></div>
@@ -1037,8 +1065,7 @@
         const TEST_MODE = true;
 
         const game = document.getElementById('game');
-        const backgroundRain = document.getElementById('background-rain');
-        const introText = document.getElementById('intro-text');
+        const standbyScreen = document.getElementById('standby-screen'); // 新版獨立待機畫面
         const notice = document.getElementById('notice');
         const resultScreen = document.getElementById('result-screen');
         const resultCounts = document.getElementById('result-counts');
@@ -1066,6 +1093,7 @@
         // 如果想永久修改預設值，直接修改下表即可。
         const SOUND_DEFAULT_MASTER_VOLUME = 1.00;
         const SOUND_DEFAULT_FILE_VOLUMES = {
+            'rain_background.mp3': 0.25,
             'cat_dog_ground.mp3': 0.15,
             'cat_dog_umbrella.mp3': 0.50,
             'chair_ground.mp3': 0.10,
@@ -1115,12 +1143,35 @@
         function effectiveSoundVolume(file) {
             return clamp(soundSettings.master * (soundSettings.files[file] ?? 0.5), 0, 1);
         }
+
+        /* 全程背景雨聲｜待機、互動、結算 */
+        const backgroundRainAudio = new Audio(
+            'sound/rain_background.mp3'
+        );
+
+        backgroundRainAudio.loop = true;
+        backgroundRainAudio.preload = 'auto';
+        backgroundRainAudio.dataset.file = 'rain_background.mp3';
+
+        // 開始播放背景雨聲
+        function startBackgroundRainSound() {
+
+            backgroundRainAudio.volume = effectiveSoundVolume('rain_background.mp3');
+
+            if (!backgroundRainAudio.paused) return;
+
+            backgroundRainAudio.play().catch(() => {
+                console.log('等待瀏覽器允許播放背景雨聲');
+            });
+        }
+
         function applySoundVolumes() {
             for (const [file, pool] of SOUND_POOLS) {
                 for (const audio of pool) audio.volume = effectiveSoundVolume(file);
             }
             if (ambientAudio) ambientAudio.volume = effectiveSoundVolume(ambientAudio.dataset.file);
             if (idiomVoiceAudio) idiomVoiceAudio.volume = effectiveSoundVolume(idiomVoiceAudio.dataset.file);
+            backgroundRainAudio.volume = effectiveSoundVolume('rain_background.mp3');
             try { localStorage.setItem(SOUND_SETTINGS_KEY, JSON.stringify(soundSettings)); } catch (_) { }
         }
         const SOUND_MAX_ACTIVE = 8;            // 避免大量掉落物同時播放造成刺耳疊音
@@ -1287,17 +1338,6 @@
         const createdCounts = Object.fromEntries(Object.keys(DROP_INFO).map(k => [k, 0]));
         const deflectedCounts = Object.fromEntries(Object.keys(DROP_INFO).map(k => [k, 0]));
 
-        for (let i = 0; i < 220; i++) {
-            const drop = document.createElement('span'); drop.className = 'background-raindrop';
-            const depth = Math.random();
-            const length = depth < .4 ? 10 + Math.random() * 15 : depth < .85 ? 25 + Math.random() * 20 : 45 + Math.random() * 25;
-            drop.style.left = Math.random() * 100 + '%'; drop.style.height = length + 'px';
-            drop.style.width = (depth < .4 ? .3 : depth < .85 ? .5 : .8) + 'px';
-            drop.style.animationDuration = (depth < .4 ? 1.4 + Math.random() * .6 : depth < .85 ? .9 + Math.random() * .4 : .55 + Math.random() * .3) + 's';
-            drop.style.animationDelay = (-Math.random() * 3) + 's';
-            drop.style.opacity = (depth < .4 ? .2 + Math.random() * .2 : depth < .85 ? .4 + Math.random() * .3 : .65 + Math.random() * .3);
-            backgroundRain.appendChild(drop);
-        }
         const UMBRELLA_COLLISION_CATEGORY = 0x0002; // 雨傘專屬碰撞類別
         const NORMAL_COLLISION_MASK = 0xFFFF;
         const PILE_COLLISION_MASK = NORMAL_COLLISION_MASK & ~UMBRELLA_COLLISION_CATEGORY;
@@ -1762,10 +1802,14 @@
                 }
             }
 
+            // 是否有偵測到有效雨傘
             const playing = ids.some(id => states[id].visible);
+
+            // 偵測到雨傘或遊戲已開始，就隱藏待機
             const hide = gameStarted || gameEnded || (readyForNextGame && playing);
-            backgroundRain.classList.toggle('hide', hide);
-            introText.classList.toggle('hide', hide);
+
+            // 控制新版待機畫面淡出
+            standbyScreen.classList.toggle('hide', hide);
         }
         // 攝影機永遠保持連線：測試面板展開時可用鍵盤，隱藏時由 Python 接手。
         // 預設隱藏測試面板，避免阻擋攝影機偵測：按 C 才開啟。
@@ -1784,8 +1828,8 @@
                 .join('、') : '';
             label.textContent = !pythonConnected ? 'Python：未連線（檢查 main.py 是否啟動）'
                 : !latestCameraData ? 'Python：已連線，等待攝影機資料'
-                : detectedIds.length ? `Python：已確認 ${detectedIds.map(id => COUNTRIES[id].country).join('、')} 三點${controlPanelVisible ? '（面板開啟：目前由鍵盤測試控制）' : '（攝影機控制中）'}`
-                : `Python：已連線，${pointCounts || '尚未找到完整三點'}${controlPanelVisible ? '（面板開啟：目前由鍵盤測試控制）' : ''}`;
+                    : detectedIds.length ? `Python：已確認 ${detectedIds.map(id => COUNTRIES[id].country).join('、')} 三點${controlPanelVisible ? '（面板開啟：目前由鍵盤測試控制）' : '（攝影機控制中）'}`
+                        : `Python：已連線，${pointCounts || '尚未找到完整三點'}${controlPanelVisible ? '（面板開啟：目前由鍵盤測試控制）' : ''}`;
             label.style.color = !pythonConnected ? '#a83232' : detectedIds.length ? '#287647' : '#8a6514';
         }
         function connect() {
@@ -2007,6 +2051,7 @@
                 return slider;
             }
             const masterSlider = addSoundSlider(tunerContent, '全部音效・總音量');
+            addSoundSlider(tunerContent, '背景環境｜下雨聲', 'rain_background.mp3');
             const SOUND_GROUPS = [
                 { title: '英國｜貓狗雨', voice: COUNTRY_IDIOM_VOICES.red, collisions: ['cat_dog_umbrella.mp3', 'cat_dog_ground.mp3'], ambient: COUNTRY_AMBIENT_SOUNDS.red },
                 { title: '希臘｜椅子雨', voice: COUNTRY_IDIOM_VOICES.blue, collisions: ['chair_umbrella.mp3', 'chair_ground.mp3'], ambient: [] },
@@ -2819,6 +2864,20 @@
             requestAnimationFrame(cleanup);
         }
         cleanup();
+
+        // 進入待機畫面時就嘗試播放雨聲
+        startBackgroundRainSound();
+
+        // 瀏覽器若阻擋自動播放，第一次操作時重新嘗試
+        window.addEventListener(
+            'pointerdown',
+            startBackgroundRainSound
+        );
+
+        window.addEventListener(
+            'keydown',
+            startBackgroundRainSound
+        );
     </script>
 
 </body>
